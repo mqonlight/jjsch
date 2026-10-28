@@ -29,7 +29,7 @@ SUPABASE_URL = os.environ.get("SUPABASE_URL")
 SUPABASE_KEY = os.environ.get("SUPABASE_KEY")
 
 if not SUPABASE_URL or not SUPABASE_KEY:
-    print("⚠️ WARNING: SUPABASE_URL or SUPABASE_KEY is missing from Environment Variables!")
+    print("⚠️ WARNING: SUPABASE_URL or SUPABASE_KEY is missing!")
 
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
@@ -40,21 +40,18 @@ intents.members = True
 
 bot = commands.Bot(command_prefix=["+", "?"], intents=intents)
 
-# Configuration Constants
 BANNER_URL = "https://i.imgur.com/0yNuy7m.gif"
 VERIFIED_ROLE_ID = 1512157707384393781
 TRYOUT_CHANNEL_ID = 1512169195905749132
 TRYOUT_COOLDOWN_ROLE_ID = 1546520792022646824
 BOOSTER_CHANNEL_ID = 1545402811179860088
 
-# Permission Role IDs
 ALLOWED_MUTE_ROLES = [1512168816275361882, 1512168817705357492, 1512168803578937354]
 ALLOWED_WARN_ROLES = [1512168816275361882, 1512168817705357492, 1512168803578937354]
 ALLOWED_BAN_ROLES = [1512168798315221132, 222222222222222222, 333333333333333333]
 ALLOWED_KICK_ROLES = [1512168798315221132, 222222222222222222, 333333333333333333]
 ALLOWED_ROLE_COMMAND_ROLES = [2222222222222, 222222222222222222, 333333333333333333]
 
-# Achievement Role Map
 ACHIEVEMENT_ROLES = {
     1512168949410697257: {
         "title": "Special Grade 1!",
@@ -180,6 +177,11 @@ async def on_ready():
     await restore_pending_cooldowns()
 
 @bot.event
+async def on_command_error(ctx, error):
+    if isinstance(error, commands.CommandOnCooldown):
+        await ctx.send(f"⏳ **Rate limit protection:** Try again in {error.retry_after:.1f}s.", delete_after=5)
+
+@bot.event
 async def on_member_update(before: discord.Member, after: discord.Member):
     added_roles = set(after.roles) - set(before.roles)
     for role in added_roles:
@@ -298,8 +300,9 @@ async def on_message(message: discord.Message):
 
     await bot.process_commands(message)
 
-# --- 6. MODERATION & ROLE COMMANDS ---
+# --- 6. MODERATION COMMANDS (Rate-Limit Protected) ---
 @bot.command(name="mute")
+@commands.cooldown(1, 3, commands.BucketType.user)
 async def mute(ctx: commands.Context, target: str = None, limit: str = None, *, reason: str = "No reason provided"):
     if not check_has_roles(ctx, ALLOWED_MUTE_ROLES):
         await ctx.send("❌ You don't have permission to use this command.")
@@ -328,6 +331,7 @@ async def mute(ctx: commands.Context, target: str = None, limit: str = None, *, 
     log_mod_action("MUTE", member.id, ctx.author.id, full_reason)
 
 @bot.command(name="unmute")
+@commands.cooldown(1, 3, commands.BucketType.user)
 async def unmute(ctx: commands.Context, target: str = None, *, reason: str = "No reason provided"):
     if not check_has_roles(ctx, ALLOWED_MUTE_ROLES):
         await ctx.send("❌ You don't have permission to use this command.")
@@ -348,6 +352,7 @@ async def unmute(ctx: commands.Context, target: str = None, *, reason: str = "No
     log_mod_action("UNMUTE", member.id, ctx.author.id, reason)
 
 @bot.command(name="warn")
+@commands.cooldown(1, 3, commands.BucketType.user)
 async def warn(ctx: commands.Context, target: str = None, *, reason: str = "No reason provided"):
     if not check_has_roles(ctx, ALLOWED_WARN_ROLES):
         await ctx.send("❌ You don't have permission to use this command.")
@@ -371,6 +376,7 @@ async def warn(ctx: commands.Context, target: str = None, *, reason: str = "No r
     log_mod_action("WARN", member.id, ctx.author.id, reason)
 
 @bot.command(name="kick")
+@commands.cooldown(1, 3, commands.BucketType.user)
 async def kick(ctx: commands.Context, target: str = None, *, reason: str = "No reason provided"):
     if not check_has_roles(ctx, ALLOWED_KICK_ROLES):
         await ctx.send("❌ You don't have permission to use this command.")
@@ -391,6 +397,7 @@ async def kick(ctx: commands.Context, target: str = None, *, reason: str = "No r
     log_mod_action("KICK", member.id, ctx.author.id, reason)
 
 @bot.command(name="ban")
+@commands.cooldown(1, 3, commands.BucketType.user)
 async def ban(ctx: commands.Context, target: str = None, *, reason: str = "No reason provided"):
     if not check_has_roles(ctx, ALLOWED_BAN_ROLES):
         await ctx.send("❌ You don't have permission to use this command.")
@@ -411,6 +418,7 @@ async def ban(ctx: commands.Context, target: str = None, *, reason: str = "No re
     log_mod_action("BAN", user.id, ctx.author.id, reason)
 
 @bot.command(name="logs")
+@commands.cooldown(1, 3, commands.BucketType.user)
 async def user_logs(ctx: commands.Context, target: str = None):
     if not check_has_roles(ctx, ALLOWED_MUTE_ROLES):
         await ctx.send("❌ You don't have permission to view logs.")
@@ -449,6 +457,7 @@ async def user_logs(ctx: commands.Context, target: str = None):
     await ctx.send(embed=embed)
 
 @bot.command(name="modlogs")
+@commands.cooldown(1, 3, commands.BucketType.user)
 async def mod_logs_cmd(ctx: commands.Context, target: str = None):
     if not check_has_roles(ctx, ALLOWED_MUTE_ROLES):
         await ctx.send("❌ You don't have permission to view staff modlogs.")
@@ -486,6 +495,7 @@ async def mod_logs_cmd(ctx: commands.Context, target: str = None):
     await ctx.send(embed=embed)
 
 @bot.command(name="role")
+@commands.cooldown(1, 3, commands.BucketType.user)
 async def role_cmd(ctx: commands.Context, target: str = None, role: discord.Role = None):
     if not check_has_roles(ctx, ALLOWED_ROLE_COMMAND_ROLES):
         await ctx.send("❌ You don't have permission to use this command.")
@@ -516,6 +526,7 @@ async def role_cmd(ctx: commands.Context, target: str = None, role: discord.Role
 
 # --- 7. UTILITY PREFIX COMMANDS ---
 @bot.command(name="snipe")
+@commands.cooldown(1, 3, commands.BucketType.user)
 async def snipe(ctx: commands.Context):
     sniped = sniped_messages.get(ctx.channel.id)
     if not sniped:
@@ -526,6 +537,7 @@ async def snipe(ctx: commands.Context):
     await ctx.send(embed=embed)
 
 @bot.command(name="editsnipe")
+@commands.cooldown(1, 3, commands.BucketType.user)
 async def editsnipe(ctx: commands.Context):
     edited = edited_messages.get(ctx.channel.id)
     if not edited:
@@ -538,6 +550,7 @@ async def editsnipe(ctx: commands.Context):
     await ctx.send(embed=embed)
 
 @bot.command(name="pfp")
+@commands.cooldown(1, 3, commands.BucketType.user)
 async def pfp(ctx: commands.Context, target: str = None):
     if target:
         try:
@@ -553,6 +566,7 @@ async def pfp(ctx: commands.Context, target: str = None):
     await ctx.send(embed=embed)
 
 @bot.command(name="banner")
+@commands.cooldown(1, 3, commands.BucketType.user)
 async def banner(ctx: commands.Context, target: str = None):
     if target:
         try:
